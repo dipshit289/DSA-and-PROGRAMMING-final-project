@@ -3,8 +3,9 @@ import os
 import getpass
 from datetime import datetime as dt
 
-records_file = "records.json"
-admin_file = "admin_info.json"
+script_directory = os.path.dirname(os.path.abspath(__file__))
+records_file = os.path.join(script_directory, "records.json")
+admin_file = os.path.join(script_directory, "admin_info.json")
 
 r_data = []
 
@@ -19,7 +20,8 @@ else:
             r_data = json.load(rf)
     # if file is damaged, back it up and start with an empty list
     except json.decoder.JSONDecodeError:
-        os.replace(records_file, "records_backup.json")
+        backup_file = os.path.join(script_directory, "records_backup.json")
+        os.replace(records_file, backup_file)
         print("[!] records.json was damaged/corrupted. Saved a copy as records_backup.json")
         r_data = []
         with open(records_file, "w") as rf:
