@@ -2,8 +2,10 @@
 <module external.system.id="pyproject.toml" type="PYTHON_MODULE" version="4">
   <component name="NewModuleRootManager">
     <content url="file://$MODULE_DIR$/Programming 3">
+      <sourceFolder url="file://$MODULE_DIR$/Programming 3/src" />
       <excludeFolder url="file://$MODULE_DIR$/Programming 3/.venv" />
     </content>
+    <orderEntry type="jdk" jdkName="~\OneDrive\文档\GitHub\DSA-and-PROGRAMMING-final-project\Programming 3\.venv" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />
   </component>
 </module>
