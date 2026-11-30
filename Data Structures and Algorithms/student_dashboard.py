@@ -1,4 +1,3 @@
-#student dashboard function
 from datetime import date, timedelta
 
 from water_quality import evaluate_water_quality, ph_min, ph_max, turbidity_limit
@@ -6,7 +5,7 @@ from water_quality import evaluate_water_quality, ph_min, ph_max, turbidity_limi
 due_soon_days = 14
 
 
-#for ui header
+# Print a centered heading for a menu or dashboard.
 def show_header(title):
     print()
     print("=" * 40)
@@ -14,21 +13,21 @@ def show_header(title):
     print("=" * 40)
 
 
-#for ui section
+# Print a divider and title for a section of the display.
 def show_section(title):
     print("-" * 40)
     print(title.center(40))
     print("-" * 40)
 
 
-#archiving the oldest complete tests
+# Return the stored ISO date used to sort water tests.
 def test_date(test):
     return test["date"]
 
 
-#get the latest test that is dated today or earlier using binary searching
+# Find the latest eligible active or archived test by binary search.
 def latest_test(fountain, today):
-    tests = fountain.get("archived_tests", []) + fountain["test_history"]
+    tests = fountain.get("archived_tests", []) + fountain.get("test_history", [])
     tests.sort(key=test_date)
     low = 0
     high = len(tests) - 1
@@ -43,7 +42,7 @@ def latest_test(fountain, today):
     return latest
 
 
-# Returns the next due date by adding the cycle (days or months) to the start date, or None if invalid.
+# Add a maintenance cycle in days or calendar months, or return None if invalid.
 def due_date(start, cycle, unit):
     if type(cycle) is not int or cycle <= 0 or not start:
         return None
@@ -51,6 +50,8 @@ def due_date(start, cycle, unit):
         start = date.fromisoformat(start)
         if unit == "days":
             return start + timedelta(days=cycle)
+        if unit != "months":
+            return None
         index = start.month - 1 + cycle
         year = start.year + index // 12
         month = index % 12 + 1
@@ -65,6 +66,7 @@ def due_date(start, cycle, unit):
         return None
 
 
+# Describe how soon maintenance is due relative to the dashboard date.
 def due_status(due, today):
     if due is None:
         return "No maintenance record"
@@ -78,12 +80,13 @@ def due_status(due, today):
     return "On schedule"
 
 
+# Format a recorded date for display, with a label for a missing date.
 def format_date(value):
     if value is None:
         return "Not recorded"
     return f"{value.day} {value.strftime('%B')} {value.year}"
 
-#VIEW STUDENT DASHBOARD MAIN FUNCTION
+# Display the latest water assessment and maintenance schedule for one fountain.
 def view_dashboard(fountain, today):
     show_header("Student Dashboard")
     print(f"{fountain['id']} | {fountain['location']}")
@@ -123,7 +126,11 @@ def view_dashboard(fountain, today):
     print("pH describes how acidic or alkaline water is. NTU is the unit used to measure water cloudiness.")
 
     show_section("Maintenance")
-    print("Reported filter condition:", fountain.get("filter_condition", "NOT RECORDED").capitalize())
+    condition = fountain.get("filter_condition")
+    if isinstance(condition, str) and condition.strip():
+        print("Reported filter condition:", condition.strip().capitalize())
+    else:
+        print("Reported filter condition: Not recorded")
     cleaning = due_date(fountain.get("last_cleaned"), fountain.get("cleaning_cycle_days"), "days")
     replacement = due_date(fountain.get("filter_replaced"), fountain.get("filter_cycle_months"), "months")
     schedule = [("Next cleaning", cleaning), ("Next filter replacement", replacement)]

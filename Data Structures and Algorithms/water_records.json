@@ -1,14 +1,17 @@
 [
   {
     "id": "F-0001",
-    "location": "Main Campus Building Entrance, First Floor"
+    "location": "Main Campus Building Entrance, First Floor",
+    "test_history": []
   },
   {
     "id": "F-0002",
-    "location": "Near the Gymnasium"
+    "location": "Near the Gymnasium",
+    "test_history": []
   },
   {
     "id": "F-0003",
-    "location": "Near the Canteen"
+    "location": "Near the Canteen",
+    "test_history": []
   }
 ]
