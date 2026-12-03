@@ -1,5 +1,4 @@
-#recommended action second algorithm
-
+# Map the two water-test flags to a dashboard status and a staff action.
 def recommend_action(ph_flag, turbidity_flag):
     # Each flag is 1 for within limits or 0 for outside limits.
     if type(ph_flag) is not int or ph_flag not in (0, 1):

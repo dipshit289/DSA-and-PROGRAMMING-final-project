@@ -1,48 +1,34 @@
 import getpass
 import json
 import os
+from copy import deepcopy # For qol, basically tells the program to remember what the fountain records looked like before an edit to avoid overwriting
 from datetime import date
-#import student dashboard function
-from student_dashboard import show_header, show_section, test_date, latest_test, due_date, due_status, due_soon_days
-from student_dashboard import view_dashboard
-#import module for main algorithm
-from water_quality import evaluate_water_quality, reading_pair, number_of_readings
-#importing the second algo for recommended action based upon readings
-from recommended_action import recommend_action
-
-project_folder = os.path.dirname(os.path.abspath(__file__)) #connected with def load_json; lets the program load json files from the same folder
+from student_dashboard import (
+    due_date, due_status, due_soon_days, latest_test, show_header, show_section,
+    test_date, view_dashboard,
+)
+from water_quality import evaluate_water_quality, reading_pair, number_of_readings, record_number
 
 
-#lets the program load json files from the same folder
-def load_json(filename):
-    path = os.path.join(project_folder, filename)
-    with open(path, encoding="utf-8") as file:
-        return json.load(file)
+project_folder = os.path.dirname(os.path.abspath(__file__))
 
-#creates a temp file to store recent changes then updates the old record using the changes stored in the temporary file
-def save_records(records):
-    path = os.path.join(project_folder, "water_records.json")
-    temp_path = path + "." + os.urandom(8).hex() + ".tmp"
-    temp_file = open(temp_path, "x", encoding="utf-8")
-    try:
-        with temp_file:
-            json.dump(records, temp_file, indent=2, allow_nan=False)
-        os.replace(temp_path, path)
-    finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
 
-#personnel login function
+# Check the entered username and password against the personnel accounts.
 def personnel_login(users):
     show_header("Personnel Login")
     username = input("Username: ").strip()
     password = getpass.getpass("Password: ", echo_char="*")
+    if not username or not password:
+        return False
     for account in users:
-        if account["username"] == username and account["password"] == password:
+        if not isinstance(account, dict):
+            continue
+        if account.get("username") == username and account.get("password") == password:
             return True
     return False
 
-#finding a fountain (linear search)
+
+# Find the first fountain with a matching ID or a location containing the keyword.
 def linear_search_fountain(records, keyword):
     keyword = keyword.strip().lower()
     if keyword == "":
@@ -53,11 +39,16 @@ def linear_search_fountain(records, keyword):
     return None
 
 
-#keep only the newest `limit` tests in the active history and MOVE the older ones to archived_tests. Nothing is deleted.
-def archive_tests(fountain, limit):
+# Require a positive whole-number retention limit when one is configured.
+def validate_limit(limit):
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError("The archive limit must be a positive whole number.")
-    history = fountain["test_history"]
+
+
+# Keep the newest tests active and move older complete records to the archive.
+def archive_tests(fountain, limit):
+    validate_limit(limit)
+    history = fountain.setdefault("test_history", [])
     history.sort(key=test_date)
     if limit is None:
         return
@@ -66,7 +57,8 @@ def archive_tests(fountain, limit):
         archive.append(history.pop(0))
     archive.sort(key=test_date)
 
-#displaying archived tests
+
+# Display archived dates and readings, flagging incomplete historical records.
 def show_archive(fountain):
     show_header("Archived Water Tests")
     archive = fountain.get("archived_tests", [])
@@ -74,13 +66,17 @@ def show_archive(fountain):
         print("No archived water tests.")
     for test in sorted(archive, key=test_date, reverse=True):
         print("Historical readings - not the current water status:", test["date"])
-        for reading in test["readings"]:
-            print("pH:", reading["ph"], "| Cloudiness:", reading["turbidity"], "NTU")
+        readings = test.get("readings")
+        if evaluate_water_quality(test) is None:
+            print("Incomplete or invalid readings. Check the archived record.")
+        if isinstance(readings, list):
+            for reading in readings:
+                if isinstance(reading, dict):
+                    print("pH:", reading.get("ph", "Missing"),
+                          "| Cloudiness:", reading.get("turbidity", "Missing"), "NTU")
 
 
-
-
-#asks for a YYYY-MM-DD formatted date until valid; a blank water-test date means today.
+# Read an ISO date, defaulting a blank water-test date to today.
 def ask_date(prompt, today, water_test=False):
     while True:
         text = input(prompt).strip()
@@ -94,8 +90,11 @@ def ask_date(prompt, today, water_test=False):
             pass
         print("Enter a valid YYYY-MM-DD date. Completed maintenance cannot be in the future.")
 
-#asks for a positive whole-number cycle until it produces a valid due date.
+
+# Read a positive maintenance interval that produces a valid due date.
 def ask_cycle(start, unit):
+    if due_date(start, 1, unit) is None:
+        raise ValueError("No valid cycle is possible for this start date and unit.")
     while True:
         try:
             cycle = int(input("Cycle in " + unit + ": "))
@@ -105,7 +104,8 @@ def ask_cycle(start, unit):
             pass
         print("Enter a positive whole number with a valid due date.")
 
-#asks personnel to pick the filter condition (1, 2, or 3) and returns its label.
+
+# Prompt for a filter condition and return its stored label.
 def ask_condition():
     conditions = {"1": "NORMAL", "2": "NEEDS INSPECTION", "3": "REPLACEMENT REQUIRED"}
     while True:
@@ -114,7 +114,8 @@ def ask_condition():
             return conditions[choice]
         print("Choose 1, 2, or 3.")
 
-#records a cleaning, filter replacement, or filter condition on the fountain; returns True if saved.
+
+# Record a maintenance change in memory and return whether it needs saving.
 def update_maintenance(fountain, today):
     show_header("Update Maintenance")
     task = input("1 Record cleaning | 2 Replace filter | 3 Record condition: ").strip()
@@ -138,75 +139,65 @@ def update_maintenance(fountain, today):
     return True
 
 
-#encoding water test (personnel function)
+# Collect five valid pairs, log their assessment, and apply the retention limit.
 def encode_water_test(fountain, today, limit):
+    validate_limit(limit)
     show_header("Encode Water Test")
     day = ask_date("Test date (blank = Today): ", today, water_test=True)
     readings = []
     for number in range(1, number_of_readings + 1):
         while True:
-            text = input(f"Reading {number} - ph, turbidity:")
+            text = input(f"Reading {number} - pH, turbidity: ")
             parts = text.split(",")
             if len(parts) == 2:
                 pair = reading_pair(parts[0], parts[1])
                 if pair is not None:
                     ph, turbidity = pair
-                    if float(turbidity) != float("inf"):
-                        readings.append({"ph": float(ph), "turbidity": float(turbidity)})
-                        break
+                    readings.append({"ph": record_number(ph), "turbidity": record_number(turbidity)})
+                    break
             print("Invalid reading. Enter it again.")
 
     test = {"date": day, "readings": readings}
     test["alert"] = evaluate_water_quality(test)["status"]
-    fountain["test_history"].append(test)
+    fountain.setdefault("test_history", []).append(test)
     archive_tests(fountain, limit)
 
-# Loads a JSON file or returns the default value if the file is missing.
-def load_optional(filename, default):
-    try:
-        return load_json(filename)
-    except FileNotFoundError:
-        return default
 
-
-# Loads the records, asks for the user's role, and runs the menu until Exit.
+# Load the files, choose a role, then repeat the menu until Exit.
 def main(today=None):
     if today is None:
         today = date.today()
     try:
-        # Create an empty records file on the first run.
-        records_path = os.path.join(project_folder, "water_records.json")
-        if not os.path.exists(records_path):
-            save_records([])
-        records = load_json("water_records.json")
-        if not isinstance(records, list):
-            raise ValueError("Expected a list of fountain records.")
-
-        # Give each fountain an empty test history if it doesn't have one yet.
-        for fountain in records:
-            fountain.setdefault("test_history", [])
-
+        if not os.path.exists(os.path.join(project_folder, "water_records.json")):
+            save_records([], create_only=True)
+        read_records()
         users = load_optional("users.json", [])
+        if not isinstance(users, list):
+            raise ValueError("Expected a list of personnel accounts.")
         if not users:
             print("No personnel accounts found. Personnel features unavailable.")
-        # A missing archive limit means all tests stay in active history.
         settings = load_optional("settings.json", {})
         if not isinstance(settings, dict):
             raise ValueError("Expected a settings dictionary.")
         limit = settings.get("max_active_test_records")
-        if limit is not None and (type(limit) is not int or limit < 1):
-            raise ValueError("The archive limit must be a positive whole number.")
+        validate_limit(limit)
     except (ValueError, OSError) as error:
         print("Cannot start:", error)
         return
 
+    try:
+        run_menu(users, today, limit)
+    except (EOFError, KeyboardInterrupt):
+        print("\nClosing the fountain monitor.")
+
+
+def run_menu(users, today, limit):
     show_header("School Drinking Fountain Monitor")
     show_section("Select Your Role")
     print("1. Student")
     print("2. Personnel")
-    # Everyone starts in student view until a personnel login succeeds.
     is_personnel = False
-    if input("Choice: ").strip() == "2":
+    if input("Choice: ").strip() == "2" and users:
         is_personnel = personnel_login(users)
         if not is_personnel:
             print("Login failed. Opening student view.")
@@ -226,37 +217,133 @@ def main(today=None):
         if choice == "5":
             print("-" * 40)
             print("Thank you for using the Water Safety Monitoring System.")
-            break
-        # Check the role even if someone types a choice hidden from their menu.
+            return
+
         allowed = ["3", "4"]
         if is_personnel:
             allowed.extend(["1", "2"])
         if choice not in allowed:
             print("Invalid choice. Please try again.")
             continue
-        # Find the fountain once for the selected action.
+
         keyword = input("Fountain ID or location: ")
+        try:
+            records = read_records()  # Pick up edits saved since the last menu choice.
+        except (ValueError, OSError) as error:
+            print("Cannot read fountain records:", error)
+            continue
         fountain = linear_search_fountain(records, keyword)
         if fountain is None:
             print("Fountain not found.")
             continue
-        # Save the new test before showing the updated dashboard.
-        if choice == "1":
-            encode_water_test(fountain, today, limit)
-            save_records(records)
+        if choice == "3":
             view_dashboard(fountain, today)
-        elif choice == "2":
-            # True means the record changed in memory and is ready to save.
-            if update_maintenance(fountain, today):
-                save_records(records)
-                print("Maintenance record saved.")
-        elif choice == "3":
-            view_dashboard(fountain, today)
-        elif choice == "4":
+            continue
+        if choice == "4":
             show_archive(fountain)
+            continue
+
+        # Keep a separate copy from before the edit so save_records can detect conflicts.
+        previous = deepcopy(records)
+        try:
+            if choice == "1":
+                encode_water_test(fountain, today, limit)
+                save_records(records, previous)
+                view_dashboard(fountain, today)
+            elif choice == "2":
+                if update_maintenance(fountain, today):
+                    save_records(records, previous)
+                    print("Maintenance record saved.")
+        except (ValueError, OSError) as error:
+            print("Change could not be saved:", error)
 
 
-# Start the menu when this file is run directly.
+# File handling: the menu above only needs load_optional, read_records and save_records.
+
+# Report nonstandard JSON numbers before they enter the records in memory.
+def reject_json_constant(value):
+    raise ValueError(f"Invalid JSON number: {value}")
+
+
+# Read a project data file, preserving the precision of stored measurements.
+def load_json(filename):
+    path = os.path.join(project_folder, filename)
+    with open(path, encoding="utf-8") as file:
+        if os.path.basename(filename) == "water_records.json":
+            return json.load(file, parse_float=record_number, parse_constant=reject_json_constant)
+        return json.load(file, parse_constant=reject_json_constant)
+
+
+# Reserve the records file for one writer until its file handle closes.
+def start_save(path):
+    if os.name == "nt":
+        # Windows removes this exclusive marker even if the program stops mid-save.
+        return os.open(path + ".saving", os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_TEMPORARY)
+    lock = os.open(path + ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        os.lockf(lock, os.F_TLOCK, 1)
+    except OSError:
+        os.close(lock)
+        raise
+    return lock
+
+
+# Write all records to a temporary file and replace the old file atomically.
+def save_records(records, previous=None, create_only=False):
+    path = os.path.join(project_folder, "water_records.json")
+    temp_path = path + "." + os.urandom(8).hex() + ".tmp"
+    temp_file = open(temp_path, "x", encoding="utf-8")
+    try:
+        with temp_file:
+            json.dump(records, temp_file, indent=2, allow_nan=False)
+        lock = start_save(path)
+        try:
+            if create_only and os.path.exists(path):
+                return
+            if previous is not None and read_records() != previous:
+                raise ValueError("Another session changed the records. Select the action again to retry.")
+            os.replace(temp_path, path)
+        finally:
+            os.close(lock)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+# Read an optional file or return its default when the file is missing.
+def load_optional(filename, default):
+    try:
+        return load_json(filename)
+    except FileNotFoundError:
+        return default
+
+
+# Load the fountains and check the fields needed for lookup and sorting.
+def read_records():
+    records = load_json("water_records.json")
+    if not isinstance(records, list):
+        raise ValueError("Expected a list of fountain records.")
+    for index, fountain in enumerate(records, start=1):
+        if not isinstance(fountain, dict):
+            raise ValueError(f"Fountain record {index} must be an object.")
+        for field in ("id", "location"):
+            if not isinstance(fountain.get(field), str) or not fountain[field].strip():
+                raise ValueError(f"Fountain record {index} needs a valid {field}.")
+        fountain.setdefault("test_history", [])
+        for field in ("test_history", "archived_tests"):
+            tests = fountain.get(field, [])
+            if not isinstance(tests, list):
+                raise ValueError(f"{fountain['id']}: {field} must be a list.")
+            for test in tests:
+                day = test.get("date") if isinstance(test, dict) else None
+                try:
+                    if date.fromisoformat(day).isoformat() == day:
+                        continue
+                except (TypeError, ValueError):
+                    pass
+                raise ValueError(f"{fountain['id']}: invalid test date in {field}.")
+    return records
+
+
 if __name__ == "__main__":
     main()
-
