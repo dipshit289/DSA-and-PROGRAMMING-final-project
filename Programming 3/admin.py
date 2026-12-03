@@ -110,6 +110,7 @@ def view_records(records):
     # Display summary.
     print("Total:", len(records), "| Pending:", pending,
           "| Ongoing:", ongoing, "| Completed:", completed)
+    print("=" * 40)
 
 
 # 3. SEARCH / FILTER TICKETS
@@ -215,6 +216,7 @@ def search_ticket(records):
     if found_count == 0:
         print("No matching records found.")
     print("Number of matches:", found_count)
+    print("=" * 40)
 
 
 # 4. UPDATE REQUEST
@@ -409,6 +411,7 @@ def show_quarterly_report(records):
     for category, count in category_counts.items():
         if category != "Unclassified" and count == highest_count:
             print(f"  {category} ({count})")
+    print("=" * 40)
 
 # Displays the totals from summarize_quarter
 def display_quarter_summary(total_requests, household_count, category_counts):
@@ -433,7 +436,7 @@ def show_dashboard(records):
     print("=" * 40)
     print(f"Q{quarter} {today.year} | As of {today:%m/%d/%Y}")
     display_quarter_summary(len(quarter_records), household_count, category_counts)
-    print("-" * 40)
+    print("=" * 40)
 
 
 
