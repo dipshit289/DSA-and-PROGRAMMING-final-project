@@ -29,31 +29,53 @@ def check_admin_login(admin_file):
     if not isinstance(admin_info, list):
         print("Invalid admin account file.")
         return False
+    
+    print("\n" + "-" * 60)
+    print("Admin login required.".center(60))
+    
+    # Ask for username until a valid one is entered.
+    while True:
+        username = input("\nEnter your username: ").strip()
+        if username == "":
+            print("Do not leave this blank! Please enter a  username.")
+            continue
 
-    print("Admin login required.")
-    username = input("Enter your username: ").strip()
+        account_found = None
+
+        for account in admin_info:
+                if isinstance(account, dict) and account.get("username") == username:
+                    account_found = account
+                    break
+    
+        if account_found is not None:
+            break
+        else:
+            print("Invalid username. Please try again.")
 
     # Hide the password while typing. Use a fallback for older Python versions.
-    try:
-        password = getpass.getpass("Enter admin password: ", echo_char="*")
-    except TypeError:
-        password = getpass.getpass("Enter admin password: ")
-
-    for account in admin_info:
-        if (isinstance(account, dict) and account.get("username") == username
-                and account.get("password") == password):
-            print("Login Successful.", "\nYou now have Administrative Access.")
+    
+    while True:
+        try:
+            password = getpass.getpass("Enter admin password: ", echo_char="*")
+        except TypeError:
+            password = getpass.getpass("Enter admin password: ")
+        if password == "":
+            print("Do not leave this blank! Please enter a password.")
+            continue
+          # Keep asking until the correct password is entered.  
+        if account_found.get("password") == password:
+            print("Login successful.")
+            print("You now have Administrative Access.")
             return True
-
-    print("Access denied.")
-    return False
+        else:
+            print("Password invalid. Please try again.")  
 
 
 # 2. VIEW RECORDS
 def view_records(records):
-    print("=" * 40)
-    print("VIEW RECORDS".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("VIEW RECORDS".center(60))
+    print("=" * 60)
 
     # Check if there are records.
     if len(records) == 0:
@@ -65,7 +87,7 @@ def view_records(records):
         print("\nSelect Which Record to View")
         print("[1] All", "\n[2] Pending", "\n[3] Ongoing", "\n[4] Completed")
 
-        choice = input("Selected record: ").strip()
+        choice = input("\nSelected record: ").strip()
 
         if choice == "1":
             selected_record = "All"
@@ -110,20 +132,20 @@ def view_records(records):
     # Display summary.
     print("Total:", len(records), "| Pending:", pending,
           "| Ongoing:", ongoing, "| Completed:", completed)
-    print("=" * 40)
+    print("=" * 60)
 
 
 # 3. SEARCH / FILTER TICKETS
 def search_ticket(records):
-    print("=" * 40)
-    print("SEARCH / FILTER TICKETS".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("SEARCH / FILTER TICKETS".center(60))
+    print("=" * 60)
 
     # Choose which record data to filter.
     while True:
         print("[1] Ticket ID", "\n[2] Name", "\n[3] Block Number",
               "\n[4] Lot Number", "\n[5] Request Type", "\n[6] Status")
-        choice = input("Choose a filter: ").strip()
+        choice = input("\nChoose a filter: ").strip()
 
         if choice == "1":
             filter_key = "ticket_id"
@@ -148,20 +170,20 @@ def search_ticket(records):
 
     # Get the value for the selected filter.
     if filter_key == "ticket_id":
-        filter_value = input("Enter ticket ID: ").strip().upper()
+        filter_value = input("\nEnter ticket ID: ").strip().upper()
         while filter_value == "":
             print("This field cannot be blank. Please try again.")
-            filter_value = input("Enter ticket ID: ").strip().upper()
+            filter_value = input("\nEnter ticket ID: ").strip().upper()
 
     elif filter_key == "name":
-        filter_value = input("Enter name or part of name: ").strip().lower()
+        filter_value = input("\nEnter name or part of name: ").strip().lower()
         while filter_value == "":
             print("This field cannot be blank. Please try again.")
-            filter_value = input("Enter name or part of name: ").strip().lower()
+            filter_value = input("\nEnter name or part of name: ").strip().lower()
 
     elif filter_key == "lot_number":
         while True:
-            filter_value = input("Enter lot number: ").strip()
+            filter_value = input("\nEnter lot number: ").strip()
             if filter_value == "":
                 print("This field cannot be blank. Please try again.")
             elif not filter_value.isdecimal():
@@ -194,7 +216,7 @@ def search_ticket(records):
                     print(f"[{option_number}] {option}")
                 option_number += 1
 
-            choice = input("Enter your choice: ").strip()
+            choice = input("\nEnter your choice: ").strip()
             if choice in filter_options:
                 filter_value = filter_options[choice]
                 break
@@ -216,17 +238,17 @@ def search_ticket(records):
     if found_count == 0:
         print("No matching records found.")
     print("Number of matches:", found_count)
-    print("=" * 40)
+    print("=" * 60)
 
 
 # 4. UPDATE REQUEST
 def update_request(records, records_file):
-    print("=" * 40)
-    print("UPDATE REQUEST".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("UPDATE REQUEST".center(60))
+    print("=" * 60)
 
     # Find the ticket ID.
-    ticket_id = input("Enter ticket ID: ").strip().upper()
+    ticket_id = input("\nEnter ticket ID: ").strip().upper()
     record = find_ticket(records, ticket_id)
 
     if record is None:
@@ -254,7 +276,7 @@ def update_request(records, records_file):
         status_options[str(option_number)] = status
         option_number += 1
 
-    choice = input("Choose new Status: ").strip()
+    choice = input("\nChoose new Status: ").strip()
     if choice not in status_options:
         print("Invalid Choice. No changes were made.")
         return
@@ -273,11 +295,11 @@ def update_request(records, records_file):
 
 #ADDITIONAL FUNCTION: FEEDBACKS/ADDITIONAL INFO ABOUT THE TICKET
 def add_feedback(records, records_file):
-    print("=" * 40)
-    print("ADD FEEDBACK".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("ADD FEEDBACK".center(60))
+    print("=" * 60)
 
-    ticket_id = input("Enter ticket ID: ").strip().upper()
+    ticket_id = input("\nEnter ticket ID: ").strip().upper()
     record = find_ticket(records, ticket_id)
 
     if record is None:
@@ -285,7 +307,7 @@ def add_feedback(records, records_file):
         return
 
     display_record(record, show_feedback=True)
-    comment = get_required_input("Enter a feedback or additional information: ")
+    comment = get_required_input("\nEnter a feedback or additional information: ")
 
     # create a list when this ticket receives its first feedback
     if "feedback" not in record:
@@ -360,12 +382,12 @@ def summarize_quarter(quarter_records):
 
 # Handles the admin’s choices and prints the results.
 def show_quarterly_report(records):
-    print("=" * 40)
-    print("QUARTERLY REPORT".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("QUARTERLY REPORT".center(60))
+    print("=" * 60)
 
     while True:
-        year_input = input("Enter year (example: 2026): ").strip()
+        year_input = input("\nEnter year (example: 2026): ").strip()
         if len(year_input) == 4 and year_input.isdecimal():
             year = int(year_input)
             if year >= 1:
@@ -378,7 +400,7 @@ def show_quarterly_report(records):
     print("[4] October - December")
 
     while True:
-        choice = input("Choose a quarter: ").strip()
+        choice = input("\nChoose a quarter: ").strip()
         if choice in ["1", "2", "3", "4"]:
             quarter = int(choice)
             break
@@ -388,14 +410,14 @@ def show_quarterly_report(records):
     quarter_records = get_quarter_records(records, year, quarter, as_of=today)
     household_count, category_counts = summarize_quarter(quarter_records)
 
-    print("\n" + "=" * 40)
+    print("\n" + "=" * 60)
     print(f"QUARTERLY REPORT | Q{quarter} {year}")
 
     current_quarter = (today.month - 1) // 3 + 1
     if year == today.year and quarter == current_quarter:
         print(f"Quarter to date as of {today:%m/%d/%Y}")
 
-    print("=" * 40)
+    print("=" * 60)
     display_quarter_summary(len(quarter_records), household_count, category_counts)
 
     if not quarter_records:
@@ -411,7 +433,7 @@ def show_quarterly_report(records):
     for category, count in category_counts.items():
         if category != "Unclassified" and count == highest_count:
             print(f"  {category} ({count})")
-    print("=" * 40)
+    print("=" * 60)
 
 # Displays the totals from summarize_quarter
 def display_quarter_summary(total_requests, household_count, category_counts):
@@ -431,20 +453,20 @@ def show_dashboard(records):
     quarter_records = get_quarter_records(records, today.year, quarter, as_of=today)
     household_count, category_counts = summarize_quarter(quarter_records)
 
-    print("=" * 40)
-    print("DASHBOARD".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("DASHBOARD".center(60))
+    print("=" * 60)
     print(f"Q{quarter} {today.year} | As of {today:%m/%d/%Y}")
     display_quarter_summary(len(quarter_records), household_count, category_counts)
-    print("=" * 40)
+    print("=" * 60)
 
 
 
 # ADMIN MENU
 def admin_menu(records, records_file):
-    print("=" * 40)
-    print("ADMIN MENU".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("ADMIN MENU".center(60))
+    print("=" * 60)
 
     # Stays open until the administrator chooses logout.
     while True:
@@ -452,7 +474,7 @@ def admin_menu(records, records_file):
               "\n[3] Update Request", "\n[4] Add Feedback",
               "\n[5] Dashboard", "\n[6] Quarterly Report",
               "\n[7] Logout")
-        service = input("Please Choose a Service: ").strip()
+        service = input("\nPlease Choose a Service: ").strip()
 
         if service == "1":
             view_records(records)
