@@ -82,7 +82,7 @@ def get_lot_number():
 # Contact number must be 11 digits and start with 09.
 def get_contact_number():
     while True:
-        contact_number = input("\nEnter your contact number (+63): (e.g., 9012345677) ").strip()
+        contact_number = input("\nEnter your contact number (+63): (e.g., 9012345677): ").strip()
         if contact_number == "":
             print("This field cannot be blank. Please try again.")
         elif (not contact_number.isdecimal() or len(contact_number) != 10
