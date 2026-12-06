@@ -29,7 +29,7 @@ def generate_ticket_id(records, request_type):
 # Name must contain letters only (spaces, periods, and hyphens are allowed).
 def get_name():
     while True:
-        name = input("Enter your name: ").strip()
+        name = input("\nEnter your name: ").strip()
         letter_only = name.replace(" ", "").replace("-", "").replace(".", "")
 
         if name == "":
@@ -49,7 +49,7 @@ def choose_block_number():
         print("[1] Block 10", "\n[2] Block 19", "\n[3] Block 35",
               "\n[4] Block 39A", "\n[5] Block 39B")
 
-        choice = input("Enter block number: ").strip()
+        choice = input("\nEnter block number: ").strip()
 
         if choice == "1":
             return "10"
@@ -68,7 +68,7 @@ def choose_block_number():
 # For lot number, digits only (1-36) are accepted.
 def get_lot_number():
     while True:
-        lot_number = input("Enter your lot number: ").strip()
+        lot_number = input("\nEnter your lot number (1-36): ").strip()
         if lot_number == "":
             print("This field cannot be blank. Please try again.")
         elif not lot_number.isdecimal():
@@ -82,23 +82,41 @@ def get_lot_number():
 # Contact number must be 11 digits and start with 09.
 def get_contact_number():
     while True:
-        contact_number = input("Enter your contact number: ").strip()
+        contact_number = input("\nEnter your contact number (+63): (e.g., 9012345677) ").strip()
         if contact_number == "":
             print("This field cannot be blank. Please try again.")
-        elif (not contact_number.isdecimal() or len(contact_number) != 11
-              or not contact_number.startswith("09")):
-            print("Invalid Number. It must be 11 digits and start with 09.")
+        elif (not contact_number.isdecimal() or len(contact_number) != 10
+              or not contact_number.startswith("9")):
+            print("Invalid Number. It must be 10 digits and start with 9.")
         else:
             return contact_number
 
+#Automatically categorize the request based on the description
+def categorize_request(description):
+    description_lower = description.lower()
+   
+   #keywords for each problem    
+    keywords = {
+       "No water supply": ["no", "supply", "outage", "nawala", "walang","wala"],
+       
+       "Contaminated / Discolored Water": ["dirty", "madumi", "putik", "malabo"],
+       
+       "Leak or burst pipe": ["leak", "burst", "tulo", "basag", "butas", "sumabog"],
+   }
+    #search for matching keywords 
+    for request_type, problem_list in keywords.items():
+        if any(keyword in description_lower for keyword in problem_list):
+            return request_type
+    
+    return None 
 
 # Ask the user to choose a request type.
 def choose_request_type():
     while True:
-        print("Request Type:")
+        print("\nRequest Type:")
         print("[1] No water supply", "\n[2] Contaminated / Discolored Water",
               "\n[3] Leak or burst pipe", "\n[4] Others")
-        choice = input("Please choose a request type: ").strip()
+        choice = input("\nPlease choose a request type: ").strip()
 
         if choice == "1":
             return "No water supply"
@@ -132,15 +150,26 @@ def build_request_record(records, name, block_number, lot_number, contact_number
 
 # 1. CREATE REQUEST
 def create_request(records, records_file):
-    print("=" * 40)
-    print("CREATE REQUEST".center(40))
-    print("=" * 40)
+    print("\n" + "=" * 60)
+    print("CREATE REQUEST".center(60))
+    print("=" * 60)
 
     name = get_name()
     block_number = choose_block_number()
     lot_number = get_lot_number()
     contact_number = get_contact_number()
-    request_type = choose_request_type()
+    
+    #get the problem description and categorize the request based on the description
+    description = get_required_input("\nEnter a short description of the problem: ")
+    
+    request_type = categorize_request(description)
+    
+    if request_type is not None:
+        print(f"\nAutomatically Categorized: {request_type}")
+    else:
+        print("\nProblem not Identified. Please select a request type..")
+        request_type = choose_request_type()  # Ask the user to choose a request type if it cannot be categorized automatically.
+        
 
     # Check for a duplicate request.
     existing = find_active_request(records, block_number, lot_number, request_type)
@@ -150,7 +179,7 @@ def create_request(records, records_file):
         display_record(existing)
         return
 
-    description = get_required_input("Enter a short description of the problem: ")
+    
 
     new_record = build_request_record(records, name, block_number, lot_number,
                                       contact_number, request_type, description)
@@ -161,3 +190,5 @@ def create_request(records, records_file):
 
     print("\nRequest Created Successfully!")
     display_record(new_record)
+    
+
