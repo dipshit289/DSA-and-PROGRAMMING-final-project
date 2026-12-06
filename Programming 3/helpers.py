@@ -16,7 +16,7 @@ record_labels = {
 # Displays one ticket (used in all services).
 def display_record(record, show_feedback=False):
     # Print each information field using a for loop.
-    print("-" * 40)
+    print("\n" + "-" * 60)
     for key in record_labels:
         # Skip keys the ticket does not have yet (date_updated on a new ticket).
         if key in record:
@@ -25,7 +25,7 @@ def display_record(record, show_feedback=False):
         print("Feedback:")
         for entry in record["feedback"]:
             print(f"  [{entry['date_added']}] {entry['comment']}")
-    print("-" * 40)
+    print("-" * 60)
 
 
 # Gets input and keeps asking until the user enters a value.
@@ -64,3 +64,4 @@ def get_allowed_statuses(current_status):
         return ["Completed"]
     else:
         return []
+    
