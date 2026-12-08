@@ -16,7 +16,7 @@ record_labels = {
 # Displays one ticket (used in all services).
 def display_record(record, show_feedback=False):
     # Print each information field using a for loop.
-    print("\n" + "-" * 60)
+    print("-" * 60)
     for key in record_labels:
         # Skip keys the ticket does not have yet (date_updated on a new ticket).
         if key in record:
@@ -46,12 +46,17 @@ def find_ticket(records, ticket_id):
 
 
 # Checks if a lot already has an unfinished request of the same type.
-def find_active_request(records, block_number, lot_number, request_type):
+def find_active_request(records, block_number, lot_number, request_type, description):
     for record in records:
         if (record["block_number"] == block_number
                 and record["lot_number"] == lot_number
                 and record["request_type"] == request_type
                 and record["status"] != "Completed"):
+            # Others can include unrelated problems at the same address.
+            if request_type == "Others":
+                saved_description = record.get("description", "")
+                if saved_description.strip().casefold() != description.strip().casefold():
+                    continue
             return record
     return None
 
@@ -64,4 +69,3 @@ def get_allowed_statuses(current_status):
         return ["Completed"]
     else:
         return []
-    

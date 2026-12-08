@@ -11,6 +11,30 @@ from helpers import (
 )
 from storage import save_records
 
+# Mainly used in change_admin_password and check_admin_login for validating password
+def read_password(prompt):
+    try:
+        return getpass.getpass(prompt, echo_char="*")
+    except TypeError:
+        return getpass.getpass(prompt)
+
+# Group usable accounts by username so duplicate names can be detected.
+def accounts_by_username(accounts):
+    matches = {}
+    for account in accounts:
+        if not isinstance(account, dict):
+            continue
+        name = account.get("username")
+        password = account.get("password")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if not isinstance(password, str) or not password:
+            continue
+        name = name.strip()
+        if name not in matches:
+            matches[name] = []
+        matches[name].append(account)
+    return matches
 
 
 def check_admin_login(admin_file):
@@ -29,46 +53,48 @@ def check_admin_login(admin_file):
     if not isinstance(admin_info, list):
         print("Invalid admin account file.")
         return False
-    
-    print("\n" + "-" * 60)
+
+    by_name = accounts_by_username(admin_info)
+    if not by_name:
+        print("No usable admin accounts found.")
+        return False
+
+    print("\n" + "=" * 60)
     print("Admin login required.".center(60))
-    
+    print("=" * 60)
+
     # Ask for username until a valid one is entered.
     while True:
         username = input("\nEnter your username: ").strip()
         if username == "":
-            print("Do not leave this blank! Please enter a  username.")
+            print("Do not leave this blank! Please enter a username.")
             continue
 
-        account_found = None
-
-        for account in admin_info:
-                if isinstance(account, dict) and account.get("username") == username:
-                    account_found = account
-                    break
-    
-        if account_found is not None:
-            break
-        else:
+        matches = by_name.get(username, [])
+        if not matches:
             print("Invalid username. Please try again.")
+            continue
+        if len(matches) > 1:
+            print("Multiple admin accounts use this username. Check the account file.")
+            return False
+
+        account_found = matches[0]
+        break
 
     # Hide the password while typing. Use a fallback for older Python versions.
-    
+
     while True:
-        try:
-            password = getpass.getpass("Enter admin password: ", echo_char="*")
-        except TypeError:
-            password = getpass.getpass("Enter admin password: ")
+        password = read_password("\nEnter admin password: ")
         if password == "":
             print("Do not leave this blank! Please enter a password.")
             continue
-          # Keep asking until the correct password is entered.  
+        # Keep asking until the correct password is entered.
         if account_found.get("password") == password:
             print("Login successful.")
             print("You now have Administrative Access.")
-            return True
+            return account_found["username"].strip()
         else:
-            print("Password invalid. Please try again.")  
+            print("Password invalid. Please try again.")
 
 
 # 2. VIEW RECORDS
@@ -183,7 +209,7 @@ def search_ticket(records):
 
     elif filter_key == "lot_number":
         while True:
-            filter_value = input("\nEnter lot number: ").strip()
+            filter_value = input("\nEnter lot number (1-36): ").strip()
             if filter_value == "":
                 print("This field cannot be blank. Please try again.")
             elif not filter_value.isdecimal():
@@ -293,7 +319,8 @@ def update_request(records, records_file):
     print("Record Updated Successfully!")
     display_record(record, show_feedback=True)
 
-#ADDITIONAL FUNCTION: FEEDBACKS/ADDITIONAL INFO ABOUT THE TICKET
+
+# ADDITIONAL FUNCTION: FEEDBACKS/ADDITIONAL INFO ABOUT THE TICKET
 def add_feedback(records, records_file):
     print("\n" + "=" * 60)
     print("ADD FEEDBACK".center(60))
@@ -321,9 +348,10 @@ def add_feedback(records, records_file):
     save_records(records, records_file)
     print("Feedback Added Successfully!")
 
-#ADDITIONAL FUNCTION: QUARTERLY REPORTS
 
-#Self-explanatory; gathering quarterly records in records file
+# ADDITIONAL FUNCTION: QUARTERLY REPORTS
+
+# Self-explanatory; gathering quarterly records in records file
 def get_quarter_records(records, year, quarter, as_of=None):
     first_month = (quarter - 1) * 3 + 1
     last_month = first_month + 2
@@ -346,6 +374,7 @@ def get_quarter_records(records, year, quarter, as_of=None):
     if invalid_dates:
         print(f"Tickets excluded because their creation date is missing or invalid: {invalid_dates}")
     return quarter_records
+
 
 # Summarizing the quarterly records
 def summarize_quarter(quarter_records):
@@ -379,6 +408,7 @@ def summarize_quarter(quarter_records):
         print(f"Tickets with no identifiable household: {missing_locations}")
 
     return len(households), category_counts
+
 
 # Handles the admin’s choices and prints the results.
 def show_quarterly_report(records):
@@ -435,6 +465,7 @@ def show_quarterly_report(records):
             print(f"  {category} ({count})")
     print("=" * 60)
 
+
 # Displays the totals from summarize_quarter
 def display_quarter_summary(total_requests, household_count, category_counts):
     print("Total requests:", total_requests)
@@ -445,7 +476,7 @@ def display_quarter_summary(total_requests, household_count, category_counts):
         print(f"  {category}: {count}")
 
 
-#ADDITIONAL FUNCTION: SHORT DASHBOARD
+# ADDITIONAL FUNCTION: SHORT DASHBOARD
 def show_dashboard(records):
     today = dt.now()
     quarter = (today.month - 1) // 3 + 1
@@ -461,9 +492,84 @@ def show_dashboard(records):
     print("=" * 60)
 
 
+# Change password option for admin
+def change_admin_password(admin_file, username):
+    print("\n" + "=" * 60)
+    print("CHANGE PASSWORD".center(60))
+    print("=" * 60)
+
+    try:
+        with open(admin_file, "r") as af:
+            accounts = json.load(af)
+    except (OSError, ValueError):
+        print("Could not read the admin account file.")
+        return
+
+    if not isinstance(accounts, list):
+        print("Invalid admin account file.")
+        return
+
+    matches = accounts_by_username(accounts).get(username.strip(), [])
+    if not matches:
+        print("The signed-in account could not be found.")
+        return
+    if len(matches) > 1:
+        print("Multiple admin accounts use this username. Check the account file.")
+        return
+    account = matches[0]
+
+    current_password = read_password("\nEnter your current password: ")
+    if current_password != account.get("password"):
+        print("Incorrect current password. No changes were made.")
+        return
+
+    new_password = read_password("\nEnter your new password: ")
+    if not new_password.strip():
+        print("The new password cannot be blank.")
+        return
+
+    if new_password == current_password:
+        print("Please choose a different password.")
+        return
+
+    confirmation = read_password("\nConfirm your new password: ")
+    if confirmation != new_password:
+        print("The passwords do not match. No changes were made.")
+        return
+
+    account["password"] = new_password
+    temp_file = str(admin_file) + ".tmp"
+    temp_created = False
+
+    try:
+        with open(temp_file, "x") as af:
+            temp_created = True
+            json.dump(accounts, af, indent=2)
+        os.replace(temp_file, admin_file)
+        temp_created = False
+    except FileExistsError:
+        if not temp_created:
+            print("A temporary account file already exists. Check it before retrying.")
+            return
+        print("Could not replace the admin account file.")
+        return
+    except OSError:
+        print("Could not save the new password.")
+        return
+
+    finally:
+        if temp_created:
+            try:
+                os.remove(temp_file)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                print("Could not remove the temporary account file:", temp_file)
+
+    print("Password changed successfully.")
 
 # ADMIN MENU
-def admin_menu(records, records_file):
+def admin_menu(records, records_file, admin_file, username):
     print("\n" + "=" * 60)
     print("ADMIN MENU".center(60))
     print("=" * 60)
@@ -473,7 +579,7 @@ def admin_menu(records, records_file):
         print("\n[1] View Records", "\n[2] Search / Filter Tickets",
               "\n[3] Update Request", "\n[4] Add Feedback",
               "\n[5] Dashboard", "\n[6] Quarterly Report",
-              "\n[7] Logout")
+              "\n[7] Change Password", "\n[8] Logout")
         service = input("\nPlease Choose a Service: ").strip()
 
         if service == "1":
@@ -489,6 +595,8 @@ def admin_menu(records, records_file):
         elif service == "6":
             show_quarterly_report(records)
         elif service == "7":
+            change_admin_password(admin_file, username)
+        elif service == "8":
             print("Logged out successfully.")
             return
         else:
