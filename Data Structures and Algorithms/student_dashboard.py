@@ -1,23 +1,35 @@
 from datetime import date, timedelta
+from textwrap import fill, wrap
 
 from water_quality import evaluate_water_quality, ph_min, ph_max, turbidity_limit
 
 due_soon_days = 14
 
 
-# Print a centered heading for a menu or dashboard.
-def show_header(title):
+display_width = 60
+
+
+def print_wrapped(*parts, indent="", bullet=False):
+    """Keep each message line inside the menu borders."""
+    message = " ".join(str(part) for part in parts)
+    first = indent + ("- " if bullet else "")
+    rest = indent + ("  " if bullet else "")
+    for line in message.split("\n"):
+        print(fill(line, width=display_width, initial_indent=first,
+                   subsequent_indent=rest, break_on_hyphens=False))
+
+
+def show_header(title, divider="="):
+    border = divider * display_width
     print()
-    print("=" * 40)
-    print(title.center(40))
-    print("=" * 40)
+    print(border)
+    for line in wrap(title, width=display_width):
+        print(line.center(display_width))
+    print(border)
 
 
-# Print a divider and title for a section of the display.
 def show_section(title):
-    print("-" * 40)
-    print(title.center(40))
-    print("-" * 40)
+    show_header(title, "-")
 
 
 # Return the stored ISO date used to sort water tests.
@@ -88,11 +100,14 @@ def format_date(value):
 
 # Display the latest water assessment and maintenance schedule for one fountain.
 def view_dashboard(fountain, today):
-    show_header("Student Dashboard")
-    print(f"{fountain['id']} | {fountain['location']}")
+    show_header("STUDENT DASHBOARD")
+    print_wrapped(f"Fountain : {fountain['id']}")
+    print_wrapped(f"Location : {fountain['location']}")
+
     test = latest_test(fountain, today)
     result = None
     last_test = "Not recorded"
+
     if test is None:
         status = "No water test recorded"
         message = "Drinkability cannot be determined: no test recorded."
@@ -112,33 +127,57 @@ def view_dashboard(fountain, today):
             else:
                 message = "Not recommended for drinking based on recorded results."
 
-    print("Last water test:", last_test)
-    print("Recorded water status:", status)
+    show_section("WATER QUALITY")
+    print_wrapped(f"Last test       : {last_test}")
+    print_wrapped(f"Recorded status : {status}")
+
     if result is not None:
         ph_status = "Within set range" if result["ph_flag"] else "Outside set range"
         cloud_status = "Within set limit" if result["turbidity_flag"] else "Above set limit"
-        print(f"Average acidity (pH): {result['average_ph']:.2f} | Range {ph_min} to {ph_max} | {ph_status}")
-        print(f"Average cloudiness: {result['average_turbidity']:.2f} NTU | Limit {turbidity_limit} NTU | {cloud_status}")
+        print()
+        print("Water measurements".center(display_width))
+        print_wrapped(f"  Average pH         : {result['average_ph']:.2f} (Range: {ph_min} to {ph_max})")
+        print_wrapped(f"  pH assessment      : {ph_status}")
+        print_wrapped(f"  Average cloudiness : {result['average_turbidity']:.2f} NTU (Limit: {turbidity_limit} NTU)")
+        print_wrapped(f"  Cloudiness status  : {cloud_status}")
     elif test is not None:
         print("Averages unavailable: check the test record.")
-    print("Drinking-water message:", message)
-    print("Action for school staff:", action)
-    print("pH describes how acidic or alkaline water is. NTU is the unit used to measure water cloudiness.")
 
-    show_section("Maintenance")
+    print()
+    print("Drinking-water message:")
+    print_wrapped(message, indent="  ")
+    print()
+    print("Recommended staff action:")
+    print_wrapped(action, indent="  ")
+    print()
+    print_wrapped("Note: pH describes acidity or alkalinity. NTU measures water cloudiness.")
+
+    view_maintenance(fountain, today)
+
+    show_section("ABOUT THESE RESULTS")
+    print_wrapped("Based on manually entered tests, not live measurements.", indent="  ", bullet=True)
+    print_wrapped("pH and cloudiness alone cannot confirm drinking-water safety.", indent="  ", bullet=True)
+    print_wrapped("Follow the school's verified water-testing advice.", indent="  ", bullet=True)
+
+
+
+def view_maintenance(fountain, today):
+    show_section("MAINTENANCE")
+    print_wrapped("Last cleaning:", fountain.get("last_cleaned") or "Not recorded")
+    print_wrapped("Last filter replacement:", fountain.get("filter_replaced") or "Not recorded")
     condition = fountain.get("filter_condition")
     if isinstance(condition, str) and condition.strip():
-        print("Reported filter condition:", condition.strip().capitalize())
+        condition_text = condition.strip().capitalize()
     else:
-        print("Reported filter condition: Not recorded")
+        condition_text = "Not recorded"
+    print_wrapped(f"Filter condition : {condition_text}")
+
     cleaning = due_date(fountain.get("last_cleaned"), fountain.get("cleaning_cycle_days"), "days")
     replacement = due_date(fountain.get("filter_replaced"), fountain.get("filter_cycle_months"), "months")
-    schedule = [("Next cleaning", cleaning), ("Next filter replacement", replacement)]
-    for label, due in schedule:
-        print(f"{label}: {format_date(due)} | {due_status(due, today)}")
 
-    show_section("About These Results")
-    for note in ["Based on manually entered tests, not live measurements.",
-                 "pH and cloudiness alone cannot confirm drinking-water safety.",
-                 "Follow the school's verified water-testing advice."]:
-        print(note)
+    print()
+    print("Maintenance schedule".center(display_width))
+    for label, due in [("Next cleaning", cleaning), ("Next filter replacement", replacement)]:
+        print_wrapped(f"  {label:<24}: {format_date(due)}")
+        print_wrapped(f"  {'Status':<24}: {due_status(due, today)}")
+

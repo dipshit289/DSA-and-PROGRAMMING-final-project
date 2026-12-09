@@ -1,4 +1,3 @@
-# MAIN ALGORITHM (THRESHOLD-BASED AND RECOMMENDED ACTION)
 from decimal import Decimal, InvalidOperation, localcontext
 from recommended_action import recommend_action
 

@@ -8,18 +8,13 @@ def recommend_action(ph_flag, turbidity_flag):
 
     actions = {
         (1, 1): ("Within recorded test limits",
-                 "Continue routine testing and scheduled maintenance."),
+                 "Continue routine tests and maintenance."),
         (1, 0): ("Do not use - high cloudiness (particulate warning)",
-                 "Inspect the water line and sediment filter. Flush the line "
-                 "or replace a clogged filter as indicated, then retest."),
+                 "Check the line and sediment filter.\nFlush or replace as needed, then retest."),
         (0, 1): ("Do not use - pH outside the set range",
-                 "Check the source water and carbon or mineral cartridge. "
-                 "Verify the manual test result and, if a meter was used, "
-                 "check its calibration. Repeat the test."),
+                 "Check the source, cartridge and test accuracy.\nRetest before use."),
         (0, 0): ("Critical - do not use this fountain",
-                 "Keep the fountain out of service. Have maintenance staff "
-                 "assess full line sanitization and multi-stage filter "
-                 "replacement. Retest and obtain school clearance."),
+                 "Keep out of service. Have staff assess the line and filters.\nRetest and get school clearance."),
     }
     status, action = actions[(ph_flag, turbidity_flag)]
     return status, action

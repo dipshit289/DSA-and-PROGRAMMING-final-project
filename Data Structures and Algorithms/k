@@ -1,0 +1,118 @@
+from fountain_locations import initial_records
+import json
+import os
+from datetime import date
+
+from main import (
+    encode_water_test, linear_search_fountain, load_json, personnel_login,
+    project_folder, read_records, save_records, show_archive, update_maintenance,
+    validate_limit,
+)
+from student_dashboard import show_header, show_section, view_dashboard
+
+
+# Read an optional file or return its default when the file is missing.
+def load_optional(filename, default):
+    try:
+        return load_json(filename)
+    except FileNotFoundError:
+        return default
+
+
+# Load the records, ask for the user's role, and run the menu until Exit.
+def main(today=None):
+    if today is None:
+        today = date.today()
+    try:
+        # Create an empty records file on the first run.
+        records_path = os.path.join(project_folder, "water_records.json")
+        if not os.path.exists(records_path):
+            save_records(initial_records(), create_only=True)
+        read_records()
+
+        users = load_optional("users.json", [])
+        if not isinstance(users, list):
+            raise ValueError("Expected a list of personnel accounts.")
+        if not users:
+            print("No personnel accounts found. Personnel features unavailable.")
+        # A missing archive limit means all tests stay in active history.
+        settings = load_optional("settings.json", {})
+        if not isinstance(settings, dict):
+            raise ValueError("Expected a settings dictionary.")
+        limit = settings.get("max_active_test_records")
+        validate_limit(limit)
+    except (ValueError, OSError) as error:
+        print("Cannot start:", error)
+        return
+
+    try:
+        show_header("Campus Drinking Fountain Monitor")
+        show_section("Select Your Role")
+        print("1. Student")
+        print("2. Personnel")
+        # Everyone starts in student view until a personnel login succeeds.
+        is_personnel = False
+        if input("Choice: ").strip() == "2" and users:
+            is_personnel = personnel_login(users)
+            if not is_personnel:
+                print("Login failed. Opening student view.")
+
+        while True:
+            if is_personnel:
+                show_header("Personnel Menu")
+                print("1. Encode new water test")
+                print("2. Update maintenance records")
+            else:
+                show_header("Student Menu")
+            print("3. View Student Dashboard")
+            print("4. View Archived Tests")
+            print("5. Exit")
+            print("-" * 40)
+            choice = input("Choice: ").strip()
+            if choice == "5":
+                print("-" * 40)
+                print("Thank you for using the Water Safety Monitoring System.")
+                break
+            # Check the role even if someone types a choice hidden from their menu.
+            allowed = ["3", "4"]
+            if is_personnel:
+                allowed.extend(["1", "2"])
+            if choice not in allowed:
+                print("Invalid choice. Please try again.")
+                continue
+            # Find the fountain once for the selected action.
+            keyword = input("Fountain ID or location: ")
+            try:
+                records = read_records()
+            except (ValueError, OSError) as error:
+                print("Cannot read fountain records:", error)
+                continue
+            fountain = linear_search_fountain(records, keyword)
+            if fountain is None:
+                print("Fountain not found.")
+                continue
+            try:
+                # Keep the original JSON data to check whether another session has saved.
+                if choice in ("1", "2"):
+                    previous = json.loads(json.dumps(records))
+                if choice == "1":
+                    encode_water_test(fountain, today, limit)
+                    save_records(records, previous)
+                    view_dashboard(fountain, today)
+                elif choice == "2":
+                    if update_maintenance(fountain, today):
+                        save_records(records, previous)
+                        print("Maintenance record saved.")
+                elif choice == "3":
+                    view_dashboard(fountain, today)
+                elif choice == "4":
+                    show_archive(fountain)
+            except (ValueError, OSError) as error:
+                print("Change could not be saved:", error)
+    except (EOFError, KeyboardInterrupt):
+        print("\nClosing the fountain monitor.")
+
+
+if __name__ == "__main__":
+    main()
+

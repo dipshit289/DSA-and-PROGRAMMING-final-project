@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.idea/
+*.saving
+*.tmp
+water_records.json.lock

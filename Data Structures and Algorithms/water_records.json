@@ -1,17 +1,68 @@
 [
   {
     "id": "F-0001",
-    "location": "Main Campus Building Entrance, First Floor",
-    "test_history": []
+    "location": "Main Building (first floor entrance, near admin office)",
+    "test_history": [
+      {
+        "date": "2026-12-09",
+        "readings": [
+          {
+            "ph": 6.0,
+            "turbidity": 5.0
+          },
+          {
+            "ph": 6.0,
+            "turbidity": 5.0
+          },
+          {
+            "ph": 6.0,
+            "turbidity": 5.0
+          },
+          {
+            "ph": 6.0,
+            "turbidity": 5.0
+          },
+          {
+            "ph": 6.0,
+            "turbidity": 5.0
+          }
+        ],
+        "alert": "Do not use - pH outside the set range"
+      },
+      {
+        "date": "2026-12-09",
+        "readings": [
+          {
+            "ph": 7.0,
+            "turbidity": 6.0
+          },
+          {
+            "ph": 7.0,
+            "turbidity": 6.0
+          },
+          {
+            "ph": 7.0,
+            "turbidity": 6.0
+          },
+          {
+            "ph": 7.0,
+            "turbidity": 6.0
+          },
+          {
+            "ph": 7.0,
+            "turbidity": 6.0
+          }
+        ],
+        "alert": "Do not use - high cloudiness (particulate warning)"
+      }
+    ],
+    "archived_tests": [],
+    "last_cleaned": "2026-12-09",
+    "cleaning_cycle_days": 12
   },
   {
     "id": "F-0002",
-    "location": "Near the Gymnasium",
-    "test_history": []
-  },
-  {
-    "id": "F-0003",
-    "location": "Near the Canteen",
+    "location": "Multipurpose Hall (beside the student lounge)",
     "test_history": []
   }
 ]
